@@ -269,7 +269,7 @@ const A={
     if(!/^[a-z0-9_]{3,20}$/.test(u))return toast('اليوزر: إنجليزي وأرقام و_ فقط (3 إلى 20)');
     if(!name)return toast('اكتب اسمك');
     if(!(age>=13))return toast('العمر 13 فأكثر');
-    if(!/^[a-z0-9.]{6,30}@gmail\.com$/.test(email))return toast('لازم يكون جيميل صحيح (...@gmail.com)');
+    if(!/^[a-z0-9.]{3,30}@gmail\.com$/.test(email))return toast('لازم يكون جيميل صحيح (...@gmail.com)');
     if(pw.length<8)return toast('كلمة السر 8 أحرف على الأقل');
     if((await db.doc('names/'+u).get()).exists)return toast('اسم المستخدم محجوز');
     signingUp=true;
