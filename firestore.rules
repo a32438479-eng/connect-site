@@ -8,7 +8,6 @@ service cloud.firestore{match /databases/{db}/documents{
  function expired(){return days()>0 && resource.data.at < request.time.toMillis()-days()*86400000;}
  function only(k){return request.resource.data.diff(resource.data).affectedKeys().hasOnly(k);}
  match /names/{n}{allow get:if true; allow create:if ok()&&request.resource.data.uid==uid(); allow delete:if admin();}
- match /dnames/{n}{allow get:if true; allow create:if ok()&&request.resource.data.uid==uid(); allow delete:if admin()||(ok()&&resource.data.uid==uid());}
  match /emails/{e}{allow get:if ok(); allow create:if ok()&&e==request.auth.token.email.lower()&&request.resource.data.uid==uid(); allow delete:if admin()||(ok()&&resource.data.uid==uid());}
  match /users/{u}{allow read:if ok(); allow create:if ok()&&uid()==u; allow delete:if admin(); allow update:if admin()||(ok()&&uid()==u&&request.resource.data.username==resource.data.username);
   match /private/{d}{allow read,write:if admin()||(ok()&&uid()==u);}}
