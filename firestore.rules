@@ -1,49 +1,122 @@
-rules_version='2';
-service cloud.firestore{match /databases/{db}/documents{
- function uid(){return request.auth.uid;}
- function admin(){return request.auth!=null && request.auth.token.email=='ishak@gmail.com';}
- function ok(){return request.auth!=null && !exists(/databases/$(db)/documents/bans/$(uid()));}
- // مدة بقاء الرسائل بالأيام من إعدادات الإدارة (0 = لا تُحذف)
- function days(){return exists(/databases/$(db)/documents/settings/global)?get(/databases/$(db)/documents/settings/global).data.days:30;}
- function expired(){return days()>0 && resource.data.at < request.time.toMillis()-days()*86400000;}
- function only(k){return request.resource.data.diff(resource.data).affectedKeys().hasOnly(k);}
- match /names/{n}{allow get:if true; allow create:if ok()&&request.resource.data.uid==uid(); allow delete:if admin();}
- match /emails/{e}{allow get:if ok(); allow create:if ok()&&e==request.auth.token.email.lower()&&request.resource.data.uid==uid(); allow delete:if admin()||(ok()&&resource.data.uid==uid());}
- match /users/{u}{allow read:if ok(); allow create:if ok()&&uid()==u; allow delete:if admin(); allow update:if admin()||(ok()&&uid()==u&&request.resource.data.username==resource.data.username);
-  match /private/{d}{allow read,write:if admin()||(ok()&&uid()==u);}}
- match /bans/{u}{allow read:if request.auth!=null&&(uid()==u||admin()); allow write:if admin();}
- match /settings/{s}{allow read:if ok(); allow write:if admin();}
- match /requests/{id}{
-  allow read:if admin()||(ok()&&uid() in resource.data.ids);
-  allow create:if ok()&&request.resource.data.from==uid()&&id==uid()+'_'+request.resource.data.to&&request.resource.data.ids==[uid(),request.resource.data.to]&&request.resource.data.ok==false;
-  allow update:if ok()&&resource.data.to==uid()&&only(['ok','at']);
-  allow delete:if admin()||(ok()&&uid() in resource.data.ids);}
- match /groups/{g}{
-  function d(){return get(/databases/$(db)/documents/groups/$(g)).data;}
-  function member(){return uid() in d().members;}
-  allow read:if ok();
-  allow create:if ok()&&request.resource.data.owner==uid();
-  allow delete:if admin()||resource.data.owner==uid();
-  allow update:if ok()&&(resource.data.owner==uid()
-   ||(uid() in resource.data.members&&(only(['name','photo','last'])||(only(['members'])&&request.resource.data.members==resource.data.members.removeAll([uid()]))))
-   ||(!resource.data.approval&&only(['members'])&&request.resource.data.members==resource.data.members.concat([uid()]))
-   ||(only(['pending'])&&request.resource.data.pending==resource.data.pending.concat([uid()])));
-  match /messages/{m}{
-   allow read:if ok()&&(member()||admin());
-   allow create:if ok()&&member()&&!(uid() in d().muted)&&request.resource.data.uid==uid();
-   allow update:if ok()&&member()&&((resource.data.uid==uid()&&!(uid() in d().muted)&&only(['text','edited']))||(only(['re'])&&request.resource.data.re.diff(resource.data.get('re',{})).affectedKeys().hasOnly([uid()])));
-   allow delete:if admin()||(ok()&&(resource.data.uid==uid()||d().owner==uid()||(member()&&expired())));}}
- match /dms/{c}{
-  function mine(){return uid() in c.split('_');}
-  function friends(){let a=c.split('_')[0];let b=c.split('_')[1];
-   return (exists(/databases/$(db)/documents/requests/$(a+'_'+b))&&get(/databases/$(db)/documents/requests/$(a+'_'+b)).data.ok)
-   ||(exists(/databases/$(db)/documents/requests/$(b+'_'+a))&&get(/databases/$(db)/documents/requests/$(b+'_'+a)).data.ok);}
-  allow read:if ok()&&(resource==null?mine():uid() in resource.data.ids);
-  allow create,update:if ok()&&mine()&&friends()&&request.resource.data.ids==c.split('_');
-  match /messages/{m}{
-   allow read:if ok()&&mine();
-   allow create:if ok()&&mine()&&friends()&&request.resource.data.uid==uid();
-   allow update:if ok()&&mine()&&((resource.data.uid==uid()&&only(['text','edited']))||(only(['re'])&&request.resource.data.re.diff(resource.data.get('re',{})).affectedKeys().hasOnly([uid()])));
-   allow delete:if admin()||(ok()&&(resource.data.uid==uid()||(mine()&&expired())));}}
- match /reports/{r}{allow create:if ok()&&request.resource.data.by==uid(); allow read,delete:if admin();}
-}}
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function me() {
+      return request.auth.uid;
+    }
+    function isAdmin() {
+      return signedIn() && request.auth.token.email == 'learoussi@gmail.com';
+    }
+    function notBanned() {
+      return signedIn() && !exists(/databases/$(database)/documents/bans/$(me()));
+    }
+    function areFriends(a, b) {
+      return (exists(/databases/$(database)/documents/requests/$(a + '_' + b))
+              && get(/databases/$(database)/documents/requests/$(a + '_' + b)).data.ok == true)
+          || (exists(/databases/$(database)/documents/requests/$(b + '_' + a))
+              && get(/databases/$(database)/documents/requests/$(b + '_' + a)).data.ok == true);
+    }
+
+    // اليوزر نيم: يُحجز لصاحبه عند التسجيل فقط
+    match /names/{name} {
+      allow get: if true;
+      allow create: if notBanned() && request.resource.data.uid == me();
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == me());
+    }
+
+    // الجيميل: يُحجز لصاحبه ومطابق لإيميل الحساب
+    match /emails/{email} {
+      allow get: if signedIn();
+      allow create: if notBanned() && email == request.auth.token.email && request.resource.data.uid == me();
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == me());
+    }
+
+    // الملف الشخصي
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create: if notBanned() && uid == me();
+      allow update: if isAdmin() || (notBanned() && uid == me() && request.resource.data.username == resource.data.username);
+      allow delete: if isAdmin();
+
+      // البيانات الخاصة: صاحبها والمدير فقط
+      match /private/{doc} {
+        allow read, write: if isAdmin() || (signedIn() && uid == me());
+      }
+    }
+
+    // الحظر: المدير يكتب، والمحظور يعرف حالته فقط
+    match /bans/{uid} {
+      allow read: if signedIn() && (uid == me() || isAdmin());
+      allow write: if isAdmin();
+    }
+
+    // إعدادات عامة
+    match /settings/{doc} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // طلبات الصداقة (ok=true يعني صداقة مقبولة)
+    match /requests/{id} {
+      allow read: if signedIn() && me() in resource.data.ids;
+      allow create: if notBanned() && request.resource.data.from == me()
+        && id == me() + '_' + request.resource.data.to
+        && request.resource.data.ids == [me(), request.resource.data.to]
+        && request.resource.data.ok == false;
+      allow update: if notBanned() && resource.data.to == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ok', 'at']);
+      allow delete: if signedIn() && (me() in resource.data.ids || isAdmin());
+    }
+
+    // المراسلة الخاصة بين صديقين (المعرّف = الطرفان مرتبين بـ _)
+    match /dms/{pair} {
+      allow read: if signedIn() && me() in pair.split('_');
+      allow create, update: if notBanned() && me() in pair.split('_')
+        && areFriends(pair.split('_')[0], pair.split('_')[1]);
+      allow delete: if isAdmin();
+
+      match /messages/{m} {
+        allow read: if signedIn() && me() in pair.split('_');
+        allow create: if notBanned() && request.resource.data.uid == me()
+          && me() in pair.split('_')
+          && areFriends(pair.split('_')[0], pair.split('_')[1]);
+        allow update: if notBanned() && resource.data.uid == me()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'edited']);
+        allow delete: if isAdmin() || (signedIn() && resource.data.uid == me());
+      }
+    }
+
+    // المجموعات
+    match /groups/{g} {
+      allow read: if signedIn();
+      allow create: if notBanned() && request.resource.data.owner == me()
+        && me() in request.resource.data.members;
+      allow update: if isAdmin()
+        || (notBanned() && resource.data.owner == me())
+        || (notBanned() && me() in resource.data.members
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'pending']));
+      allow delete: if isAdmin() || (signedIn() && resource.data.owner == me());
+
+      match /messages/{m} {
+        allow read: if signedIn() && (isAdmin()
+          || me() in get(/databases/$(database)/documents/groups/$(g)).data.members);
+        allow create: if notBanned() && request.resource.data.uid == me()
+          && me() in get(/databases/$(database)/documents/groups/$(g)).data.members;
+        allow update: if notBanned() && resource.data.uid == me()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'edited']);
+        allow delete: if isAdmin() || (signedIn() && (resource.data.uid == me()
+          || get(/databases/$(database)/documents/groups/$(g)).data.owner == me()));
+      }
+    }
+
+    // البلاغات
+    match /reports/{id} {
+      allow create: if signedIn() && request.resource.data.by == me();
+      allow read, delete: if isAdmin();
+    }
+  }
+}

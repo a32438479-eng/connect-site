@@ -1,7 +1,7 @@
 // ضع إعدادات مشروعك من Firebase هنا
 const config={apiKey:"AIzaSyCUpD-JXENjApH0UbTb0SGmf95eHctpxVE",authDomain:"connect-8b5f3.firebaseapp.com",projectId:"connect-8b5f3",storageBucket:"connect-8b5f3.firebasestorage.app",messagingSenderId:"317730157874",appId:"1:317730157874:web:c47f3f3459f3d54246532b"};
-const ADMIN_EMAIL="ishak@gmail.com"; // الإيميل الوحيد للإدارة (يجب أن يكون مفعّلاً)
-const isAdm=x=>!!x&&x.email===ADMIN_EMAIL;
+const ADMIN_EMAIL="learoussi@gmail.com"; // الإيميل الوحيد للإدارة (يجب أن يكون مفعّلاً)
+const isAdm=x=>!!x&&String(x.email||'').toLowerCase()===ADMIN_EMAIL;
 const AUTH_ERR={'auth/user-not-found':'لا يوجد حساب بهذا الإيميل','auth/wrong-password':'كلمة السر غير صحيحة','auth/invalid-credential':'الإيميل أو كلمة السر غير صحيحة','auth/invalid-email':'صيغة الإيميل غير صحيحة','auth/too-many-requests':'محاولات كثيرة، حاول لاحقاً','auth/email-already-in-use':'هذا الإيميل مسجل مسبقاً','auth/weak-password':'كلمة السر ضعيفة (6 أحرف على الأقل)','auth/missing-password':'اكتب كلمة السر'};
 firebase.initializeApp(config);
 const auth=firebase.auth(),db=firebase.firestore(),F=firebase.firestore.FieldValue;
@@ -288,7 +288,7 @@ const A={
     }catch(e){
       await user.delete().catch(()=>{});
       signingUp=false;
-      return toast(e.message==='taken'?'اسم المستخدم محجوز':'تعذر حفظ الحساب، حاول مرة أخرى');
+      console.error('signup save failed',e);return toast(e.message==='taken'?'اسم المستخدم محجوز':'تعذر حفظ الحساب: '+(e.code||e.message));
     }
     signingUp=false;
   },
