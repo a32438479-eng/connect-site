@@ -1,7 +1,8 @@
 // ضع إعدادات مشروعك من Firebase هنا
 const config={apiKey:"AIzaSyCUpD-JXENjApH0UbTb0SGmf95eHctpxVE",authDomain:"connect-8b5f3.firebaseapp.com",projectId:"connect-8b5f3",storageBucket:"connect-8b5f3.firebasestorage.app",messagingSenderId:"317730157874",appId:"1:317730157874:web:c47f3f3459f3d54246532b"};
 const ADMIN_EMAIL="ishak@gmail.com"; // الإيميل الوحيد للإدارة (يجب أن يكون مفعّلاً)
-const isAdm=x=>!!x&&x.email===ADMIN_EMAIL&&x.emailVerified===true;
+const isAdm=x=>!!x&&x.email===ADMIN_EMAIL;
+const AUTH_ERR={'auth/user-not-found':'لا يوجد حساب بهذا الإيميل','auth/wrong-password':'كلمة السر غير صحيحة','auth/invalid-credential':'الإيميل أو كلمة السر غير صحيحة','auth/invalid-email':'صيغة الإيميل غير صحيحة','auth/too-many-requests':'محاولات كثيرة، حاول لاحقاً','auth/email-already-in-use':'هذا الإيميل مسجل مسبقاً','auth/weak-password':'كلمة السر ضعيفة (6 أحرف على الأقل)','auth/missing-password':'اكتب كلمة السر'};
 firebase.initializeApp(config);
 const auth=firebase.auth(),db=firebase.firestore(),F=firebase.firestore.FieldValue;
 const $=s=>document.querySelector(s),v=s=>$(s).value.trim();
@@ -257,14 +258,18 @@ const A={
   goacc:id=>{const r=rel(id);if(r)mark('acc'+r.id,1);return A.dm(id)},
   goinfo:id=>{path='groups/'+id;A.info()},
   goadmin:()=>A.tab('admin'),
-  in:()=>auth.signInWithEmailAndPassword(v('#email'),v('#pw')),
+  async in(){try{await auth.signInWithEmailAndPassword(v('#email').trim().toLowerCase(),v('#pw'))}catch(e){toast(AUTH_ERR[e.code]||'تعذر تسجيل الدخول')}},
   async up(){
     const u=v('#user').toLowerCase(),d={username:u,name:v('#name'),gender:v('#gender')},age=+v('#age'),email=v('#email').toLowerCase(),pw=v('#pw');
     if(!/^\w{3,20}$/.test(u)||!d.name||!(age>=13))return toast('أكمل البيانات (العمر 13 فأكثر)');
     if((await db.doc('names/'+u).get()).exists)return toast('اسم المستخدم محجوز');
-    const {user}=await auth.createUserWithEmailAndPassword(email,pw);await user.sendEmailVerification();const b=db.batch();
-    b.set(db.doc('names/'+u),{uid:user.uid});b.set(db.doc('emails/'+email),{uid:user.uid});
-    b.set(db.doc('users/'+user.uid),d);b.set(db.doc(`users/${user.uid}/private/info`),{email,age});await b.commit();
+    let user;
+    try{({user}=await auth.createUserWithEmailAndPassword(email,pw))}catch(e){return toast(AUTH_ERR[e.code]||'تعذر إنشاء الحساب')}
+    try{
+      await user.sendEmailVerification();const b=db.batch();
+      b.set(db.doc('names/'+u),{uid:user.uid});b.set(db.doc('emails/'+email),{uid:user.uid});
+      b.set(db.doc('users/'+user.uid),d);b.set(db.doc(`users/${user.uid}/private/info`),{email,age});await b.commit();
+    }catch(e){await user.delete();return toast('تعذر حفظ الملف، حاول مرة أخرى')}
   },
   tab:t=>{stop();tab=t;document.activeElement.blur();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.id===t));draw();anim();scrollTo(0,0)},
   sub:k=>{sub=k;document.activeElement.blur();draw();anim()},
@@ -350,7 +355,8 @@ const A={
     await b.commit();
     const rq=await db.collection('requests').where('ids','array-contains',id).get(),rb=db.batch();
     rq.docs.forEach(d=>rb.delete(d.ref));await rb.commit();
-    for(const g of G.filter(g=>[...g.members,...g.pending].includes(id)))await db.doc('groups/'+g.id).update({members:F.arrayRemove(id),pending:F.arrayRemove(id),muted:F.arrayRemove(id)});
+    for(const g of G.filter(g=>g.owner===id)){const ms=await db.collection(`groups/${g.id}/messages`).get();await Promise.all(ms.docs.map(d=>d.ref.delete()));await db.doc('groups/'+g.id).delete()}
+    for(const g of G.filter(g=>g.owner!==id&&[...g.members,...g.pending].includes(id)))await db.doc('groups/'+g.id).update({members:F.arrayRemove(id),pending:F.arrayRemove(id),muted:F.arrayRemove(id)});
     toast('تم حذف الحساب من التطبيق');
   },
   async delm(id){const r=(await db.doc('reports/'+id).get()).data();if(r?.ref)await db.doc(r.ref).delete();await A.delr(id)},
