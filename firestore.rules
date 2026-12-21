@@ -1,0 +1,50 @@
+rules_version='2';
+service cloud.firestore{match /databases/{db}/documents{
+ function uid(){return request.auth.uid;}
+ function admin(){return request.auth!=null && request.auth.token.email=='ishak@gmail.com' && request.auth.token.email_verified==true;}
+ function ok(){return request.auth!=null && !exists(/databases/$(db)/documents/bans/$(uid()));}
+ // مدة بقاء الرسائل بالأيام من إعدادات الإدارة (0 = لا تُحذف)
+ function days(){return exists(/databases/$(db)/documents/settings/global)?get(/databases/$(db)/documents/settings/global).data.days:30;}
+ function expired(){return days()>0 && resource.data.at < request.time.toMillis()-days()*86400000;}
+ function only(k){return request.resource.data.diff(resource.data).affectedKeys().hasOnly(k);}
+ match /names/{n}{allow get:if true; allow create:if ok()&&request.resource.data.uid==uid(); allow delete:if admin();}
+ match /emails/{e}{allow get:if ok(); allow create:if ok()&&e==request.auth.token.email.lower()&&request.resource.data.uid==uid(); allow delete:if admin()||(ok()&&resource.data.uid==uid());}
+ match /users/{u}{allow read:if ok(); allow create:if ok()&&uid()==u; allow delete:if admin(); allow update:if admin()||(ok()&&uid()==u&&request.resource.data.username==resource.data.username);
+  match /private/{d}{allow read,write:if admin()||(ok()&&uid()==u);}}
+ match /bans/{u}{allow read:if request.auth!=null&&(uid()==u||admin()); allow write:if admin();}
+ match /settings/{s}{allow read:if ok(); allow write:if admin();}
+ match /requests/{id}{
+  allow read:if admin()||(ok()&&uid() in resource.data.ids);
+  allow create:if ok()&&request.resource.data.from==uid()&&id==uid()+'_'+request.resource.data.to&&request.resource.data.ids==[uid(),request.resource.data.to]&&request.resource.data.ok==false;
+  allow update:if ok()&&resource.data.to==uid()&&only(['ok','at']);
+  allow delete:if admin()||(ok()&&uid() in resource.data.ids);}
+ match /groups/{g}{
+  function d(){return get(/databases/$(db)/documents/groups/$(g)).data;}
+  function member(){return uid() in d().members;}
+  function banned(){return uid() in resource.data.get('banned',[]);}
+  allow read:if ok();
+  allow create:if ok()&&request.resource.data.owner==uid();
+  allow delete:if admin()||resource.data.owner==uid();
+  allow update:if admin()||(ok()&&(resource.data.owner==uid()
+   ||(uid() in resource.data.members&&(only(['name','photo','last'])||(only(['members'])&&request.resource.data.members==resource.data.members.removeAll([uid()]))))
+   ||(!banned()&&!resource.data.approval&&only(['members'])&&request.resource.data.members==resource.data.members.concat([uid()]))
+   ||(!banned()&&only(['pending'])&&request.resource.data.pending==resource.data.pending.concat([uid()])));
+  match /messages/{m}{
+   allow read:if ok()&&(member()||admin());
+   allow create:if ok()&&member()&&!(uid() in d().muted)&&request.resource.data.uid==uid();
+   allow update:if ok()&&member()&&((resource.data.uid==uid()&&!(uid() in d().muted)&&only(['text','edited']))||(only(['re'])&&request.resource.data.re.diff(resource.data.get('re',{})).affectedKeys().hasOnly([uid()])));
+   allow delete:if admin()||(ok()&&(resource.data.uid==uid()||d().owner==uid()||(member()&&expired())));}}
+ match /dms/{c}{
+  function mine(){return uid() in c.split('_');}
+  function friends(){let a=c.split('_')[0];let b=c.split('_')[1];
+   return (exists(/databases/$(db)/documents/requests/$(a+'_'+b))&&get(/databases/$(db)/documents/requests/$(a+'_'+b)).data.ok)
+   ||(exists(/databases/$(db)/documents/requests/$(b+'_'+a))&&get(/databases/$(db)/documents/requests/$(b+'_'+a)).data.ok);}
+  allow read:if ok()&&(resource==null?mine():uid() in resource.data.ids);
+  allow create,update:if ok()&&mine()&&friends()&&request.resource.data.ids==c.split('_');
+  match /messages/{m}{
+   allow read:if ok()&&mine();
+   allow create:if ok()&&mine()&&friends()&&request.resource.data.uid==uid();
+   allow update:if ok()&&mine()&&((resource.data.uid==uid()&&only(['text','edited']))||(only(['re'])&&request.resource.data.re.diff(resource.data.get('re',{})).affectedKeys().hasOnly([uid()])));
+   allow delete:if admin()||(ok()&&(resource.data.uid==uid()||(mine()&&expired())));}}
+ match /reports/{r}{allow create:if ok()&&request.resource.data.by==uid(); allow read,delete:if admin();}
+}}
