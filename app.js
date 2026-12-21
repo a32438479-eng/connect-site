@@ -262,7 +262,7 @@ const A={
     const u=v('#user').toLowerCase(),d={username:u,name:v('#name'),gender:v('#gender')},age=+v('#age'),email=v('#email').toLowerCase(),pw=v('#pw');
     if(!/^\w{3,20}$/.test(u)||!d.name||!(age>=13))return toast('أكمل البيانات (العمر 13 فأكثر)');
     if((await db.doc('names/'+u).get()).exists)return toast('اسم المستخدم محجوز');
-    const {user}=await auth.createUserWithEmailAndPassword(email,pw),b=db.batch();
+    const {user}=await auth.createUserWithEmailAndPassword(email,pw);await user.sendEmailVerification();const b=db.batch();
     b.set(db.doc('names/'+u),{uid:user.uid});b.set(db.doc('emails/'+email),{uid:user.uid});
     b.set(db.doc('users/'+user.uid),d);b.set(db.doc(`users/${user.uid}/private/info`),{email,age});await b.commit();
   },
