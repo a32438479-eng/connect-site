@@ -6,6 +6,9 @@ const AUTH_ERR={'auth/user-not-found':'لا يوجد حساب بهذا الإي�
 firebase.initializeApp(config);
 const auth=firebase.auth(),db=firebase.firestore(),F=firebase.firestore.FieldValue;
 const $=s=>document.querySelector(s),v=s=>$(s).value.trim();
+// الاسم الظاهر يُقارن بعد التنظيف: بدون فراغات زائدة وبأحرف صغيرة
+const normName=s=>String(s||'').trim().replace(/\s+/g,' ').toLowerCase();
+let signingUp=false;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 
 // أيقونات (مسارات SVG)
@@ -68,6 +71,7 @@ auth.onAuthStateChanged(async u=>{
   document.body.classList.toggle('auth',!u);
   if(!u){$('#nav').innerHTML='';return login()}
   if((await db.doc('bans/'+u.uid).get()).exists){toast('هذا الحساب محظور');return auth.signOut()}
+  if(!signingUp&&!(await db.doc('users/'+u.uid).get()).exists){toast('هذا الحساب غير مكتمل، أنشئ حساباً جديداً');return auth.signOut()}
   // بعد تغيير الإيميل: حرر القديم وسجل الجديد
   const p=db.doc(`users/${u.uid}/private/info`),old=(await p.get()).data()?.email;
   if(old&&old!==u.email){await db.doc('emails/'+old).delete();await db.doc('emails/'+u.email).set({uid:u.uid});await p.update({email:u.email})}
@@ -253,23 +257,42 @@ const A={
   tolog:()=>login(),
   myphoto:()=>pick(photo=>db.doc('users/'+me.uid).update({photo}),200),
   myname:()=>show(()=>`<h3>تغيير الاسم</h3><input id="myn" value="${esc(U[me.uid]?.name)}" maxlength="40">`+B('savename','حفظ')+B('close','إلغاء')),
-  savename:()=>{const name=v('#myn');if(name){hide();return db.doc('users/'+me.uid).update({name})}},
+  savename:async()=>{
+    const name=v('#myn'),key=normName(name),old=normName(U[me.uid]?.name);
+    if(!name)return;
+    if(key!==old&&(await db.doc('dnames/'+encodeURIComponent(key)).get()).exists)return toast('هذا الاسم مستخدم بحساب آخر');
+    const b=db.batch();
+    if(key!==old){b.set(db.doc('dnames/'+encodeURIComponent(key)),{uid:me.uid});if(old)b.delete(db.doc('dnames/'+encodeURIComponent(old)))}
+    b.update(db.doc('users/'+me.uid),{name});
+    await b.commit();hide();
+  },
   goreq:()=>{sub='in';A.tab('friends')},
   goacc:id=>{const r=rel(id);if(r)mark('acc'+r.id,1);return A.dm(id)},
   goinfo:id=>{path='groups/'+id;A.info()},
   goadmin:()=>A.tab('admin'),
   async in(){try{await auth.signInWithEmailAndPassword(v('#email').trim().toLowerCase(),v('#pw'))}catch(e){toast(AUTH_ERR[e.code]||'تعذر تسجيل الدخول')}},
   async up(){
-    const u=v('#user').toLowerCase(),d={username:u,name:v('#name'),gender:v('#gender')},age=+v('#age'),email=v('#email').toLowerCase(),pw=v('#pw');
-    if(!/^\w{3,20}$/.test(u)||!d.name||!(age>=13))return toast('أكمل البيانات (العمر 13 فأكثر)');
+    const u=v('#user').toLowerCase(),name=v('#name'),key=normName(name),email=v('#email').toLowerCase(),pw=v('#pw'),age=+v('#age');
+    const d={username:u,name,gender:v('#gender')};
+    if(!/^\w{3,20}$/.test(u)||!name||!(age>=13))return toast('أكمل البيانات (العمر 13 فأكثر)');
+    if(!/^[a-z0-9.]{6,30}@gmail\.com$/.test(email))return toast('لازم يكون جيميل صحيح (...@gmail.com)');
+    if(pw.length<8)return toast('كلمة السر 8 أحرف على الأقل');
     if((await db.doc('names/'+u).get()).exists)return toast('اسم المستخدم محجوز');
+    if((await db.doc('dnames/'+encodeURIComponent(key)).get()).exists)return toast('هذا الاسم مستخدم بحساب آخر');
+    signingUp=true;
     let user;
-    try{({user}=await auth.createUserWithEmailAndPassword(email,pw))}catch(e){return toast(AUTH_ERR[e.code]||'تعذر إنشاء الحساب')}
+    try{({user}=await auth.createUserWithEmailAndPassword(email,pw))}catch(e){signingUp=false;return toast(e.code==='auth/email-already-in-use'?'هذا الجيميل مسجل مسبقاً':(AUTH_ERR[e.code]||'تعذر إنشاء الحساب'))}
     try{
-      await user.sendEmailVerification();const b=db.batch();
-      b.set(db.doc('names/'+u),{uid:user.uid});b.set(db.doc('emails/'+email),{uid:user.uid});
-      b.set(db.doc('users/'+user.uid),d);b.set(db.doc(`users/${user.uid}/private/info`),{email,age});await b.commit();
-    }catch(e){await user.delete();return toast('تعذر حفظ الملف، حاول مرة أخرى')}
+      await user.sendEmailVerification();
+      const b=db.batch();
+      b.set(db.doc('names/'+u),{uid:user.uid});
+      b.set(db.doc('dnames/'+encodeURIComponent(key)),{uid:user.uid});
+      b.set(db.doc('emails/'+email),{uid:user.uid});
+      b.set(db.doc('users/'+user.uid),d);
+      b.set(db.doc(`users/${user.uid}/private/info`),{email,age});
+      await b.commit();
+    }catch(e){await user.delete();signingUp=false;return toast('تعذر حفظ الملف، حاول مرة أخرى')}
+    signingUp=false;
   },
   tab:t=>{stop();tab=t;document.activeElement.blur();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.id===t));draw();anim();scrollTo(0,0)},
   sub:k=>{sub=k;document.activeElement.blur();draw();anim()},
@@ -350,6 +373,7 @@ const A={
     const u=U[id]||{},p=(await db.doc(`users/${id}/private/info`).get()).data()||{},b=db.batch();
     b.set(db.doc('bans/'+id),{at:Date.now()});
     if(u.username)b.delete(db.doc('names/'+u.username));
+    if(u.name)b.delete(db.doc('dnames/'+encodeURIComponent(normName(u.name))));
     if(p.email)b.delete(db.doc('emails/'+p.email));
     b.delete(db.doc(`users/${id}/private/info`));b.delete(db.doc('users/'+id));
     await b.commit();

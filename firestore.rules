@@ -1,13 +1,14 @@
 rules_version='2';
 service cloud.firestore{match /databases/{db}/documents{
  function uid(){return request.auth.uid;}
- function admin(){return request.auth!=null && request.auth.token.email=='ishak@gmail.com' && request.auth.token.email_verified==true;}
+ function admin(){return request.auth!=null && request.auth.token.email=='ishak@gmail.com';}
  function ok(){return request.auth!=null && !exists(/databases/$(db)/documents/bans/$(uid()));}
  // مدة بقاء الرسائل بالأيام من إعدادات الإدارة (0 = لا تُحذف)
  function days(){return exists(/databases/$(db)/documents/settings/global)?get(/databases/$(db)/documents/settings/global).data.days:30;}
  function expired(){return days()>0 && resource.data.at < request.time.toMillis()-days()*86400000;}
  function only(k){return request.resource.data.diff(resource.data).affectedKeys().hasOnly(k);}
  match /names/{n}{allow get:if true; allow create:if ok()&&request.resource.data.uid==uid(); allow delete:if admin();}
+ match /dnames/{n}{allow get:if true; allow create:if ok()&&request.resource.data.uid==uid(); allow delete:if admin()||(ok()&&resource.data.uid==uid());}
  match /emails/{e}{allow get:if ok(); allow create:if ok()&&e==request.auth.token.email.lower()&&request.resource.data.uid==uid(); allow delete:if admin()||(ok()&&resource.data.uid==uid());}
  match /users/{u}{allow read:if ok(); allow create:if ok()&&uid()==u; allow delete:if admin(); allow update:if admin()||(ok()&&uid()==u&&request.resource.data.username==resource.data.username);
   match /private/{d}{allow read,write:if admin()||(ok()&&uid()==u);}}
@@ -21,14 +22,13 @@ service cloud.firestore{match /databases/{db}/documents{
  match /groups/{g}{
   function d(){return get(/databases/$(db)/documents/groups/$(g)).data;}
   function member(){return uid() in d().members;}
-  function banned(){return uid() in resource.data.get('banned',[]);}
   allow read:if ok();
   allow create:if ok()&&request.resource.data.owner==uid();
   allow delete:if admin()||resource.data.owner==uid();
-  allow update:if admin()||(ok()&&(resource.data.owner==uid()
+  allow update:if ok()&&(resource.data.owner==uid()
    ||(uid() in resource.data.members&&(only(['name','photo','last'])||(only(['members'])&&request.resource.data.members==resource.data.members.removeAll([uid()]))))
-   ||(!banned()&&!resource.data.approval&&only(['members'])&&request.resource.data.members==resource.data.members.concat([uid()]))
-   ||(!banned()&&only(['pending'])&&request.resource.data.pending==resource.data.pending.concat([uid()])));
+   ||(!resource.data.approval&&only(['members'])&&request.resource.data.members==resource.data.members.concat([uid()]))
+   ||(only(['pending'])&&request.resource.data.pending==resource.data.pending.concat([uid()])));
   match /messages/{m}{
    allow read:if ok()&&(member()||admin());
    allow create:if ok()&&member()&&!(uid() in d().muted)&&request.resource.data.uid==uid();
