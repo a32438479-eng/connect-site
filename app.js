@@ -292,6 +292,8 @@ const A={
     }
     signingUp=false;
   },
+  tab:t=>{stop();tab=t;document.activeElement.blur();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.id===t));draw();anim();scrollTo(0,0)},
+  sub:k=>{sub=k;document.activeElement.blur();draw();anim()},
   async mail(){const d=await db.doc('emails/'+(v('#q').toLowerCase()||'-')).get();if(!d.exists)return toast('لا يوجد');const n=U[d.data().uid];$('#q').value=n.username;$('#q').dispatchEvent(new Event('input',{bubbles:true}))},
   add:id=>db.doc(`requests/${me.uid}_${id}`).set({from:me.uid,to:id,ids:[me.uid,id],ok:false}),
   acc:id=>db.doc('requests/'+id).update({ok:true,at:Date.now()}),
