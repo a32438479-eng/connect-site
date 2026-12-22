@@ -104,6 +104,9 @@ service cloud.firestore {
            // طلب انضمام لمجموعة بموافقة: يضيف نفسه إلى الطلبات فقط
            || (resource.data.approval && !(me() in resource.data.members) && me() in request.resource.data.pending
                 && request.resource.data.pending.size() == resource.data.pending.size() + 1)
+           // قبول دعوة: يضيف نفسه إلى الأعضاء بعد وجود دعوة له
+           || (exists(/databases/$(database)/documents/invites/$(g + '_' + me())) && !(me() in resource.data.members)
+                && me() in request.resource.data.members && request.resource.data.members.size() == resource.data.members.size() + 1)
            // مغادرة: يزيل نفسه فقط
            || (me() in resource.data.members && !(me() in request.resource.data.members)
                 && request.resource.data.members.size() == resource.data.members.size() - 1)
@@ -123,6 +126,14 @@ service cloud.firestore {
         allow delete: if isAdmin() || (signedIn() && (resource.data.uid == me()
           || get(/databases/$(database)/documents/groups/$(g)).data.owner == me()));
       }
+    }
+
+    // الدعوات للانضمام إلى المجموعات
+    match /invites/{id} {
+      allow read: if signedIn() && (resource.data.to == me() || resource.data.from == me() || isAdmin());
+      allow create: if notBanned() && request.resource.data.from == me() && request.resource.data.to != me()
+        && me() in get(/databases/$(database)/documents/groups/$(request.resource.data.gid)).data.members;
+      allow delete: if signedIn() && (resource.data.to == me() || resource.data.from == me() || isAdmin());
     }
 
     // البلاغات

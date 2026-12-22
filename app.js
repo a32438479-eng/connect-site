@@ -36,7 +36,19 @@ const sec=(label,body)=>`<section>${label?`<h4 class="gl">${label}</h4>`:''}<div
 const kv=(k,val)=>`<div class="gi"><span class="gt"><small>${k}</small><b>${val}</b></span></div>`;
 
 const toast=t=>{$('#toast').textContent=t;setTimeout(()=>$('#toast').textContent='',3500)};
-const notify=t=>{toast(t);if(localStorage.notif!=='off'&&document.hidden&&window.Notification?.permission==='granted')navigator.serviceWorker.ready.then(r=>r.showNotification('Connect',{body:t}))};
+// إشعار داخل التطبيق ينزلق من الأعلى، ويفتح الشاشة المعنية عند الضغط عليه
+function banner(t,a,id){
+  const el=document.createElement('button');
+  el.className='banner';
+  el.innerHTML='<span class="bn-ic">🔔</span><span class="bn-t"></span>';
+  el.querySelector('.bn-t').textContent=t;
+  document.body.appendChild(el);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('show')));
+  const close=()=>{el.classList.remove('show');setTimeout(()=>el.remove(),500)};
+  el.onclick=()=>{close();if(a&&A[a])A[a](id)};
+  setTimeout(close,4500);
+}
+const notify=(t,a,id)=>{banner(t,a,id);if(localStorage.notif!=='off'&&document.hidden&&window.Notification?.permission==='granted')navigator.serviceWorker.ready.then(r=>r.showNotification('Connect',{body:t}))};
 addEventListener('unhandledrejection',e=>toast('تعذّر: '+(e.reason?.code||e.reason?.message||'خطأ')));
 document.documentElement.className=localStorage.theme==='light'?'light':'';
 navigator.serviceWorker?.register('sw.js');
@@ -50,7 +62,7 @@ const nm=id=>esc(U[id]?.name||'مستخدم محذوف');
 const inp=(id,ph,type='text')=>`<input id="${id}" type="${type}" placeholder="${ph}">`;
 const rel=id=>R.find(r=>r.ids.includes(id));
 
-let me,U={},G=[],R=[],D=[],REP=[],BANS=new Set(),RET=30;
+let me,U={},G=[],R=[],D=[],REP=[],BANS=new Set(),RET=30,INV=[],invF=true;
 let tab='groups',subs=[],chatOff,installer,sub='in',adding=false,info=false,sheet=null;
 let path,msgs={},reply=null;
 let rec=null,micBusy=false,tick,tm;
@@ -80,7 +92,12 @@ auth.onAuthStateChanged(async u=>{
   let first=true,gf=true,rf=true;
   subs.push(db.collection('requests').where('ids','array-contains',u.uid).onSnapshot(s=>{
     R=s.docs.map(d=>({id:d.id,...d.data()}));
-    if(!first&&s.docChanges().some(c=>c.type==='added'&&c.doc.data().to===u.uid))notify('طلب صداقة جديد');first=false;draw()}));
+    if(!first&&s.docChanges().some(c=>c.type==='added'&&c.doc.data().to===u.uid))notify('طلب صداقة جديد','goreq');first=false;draw()}));
+  subs.push(db.collection('invites').where('to','==',u.uid).onSnapshot(s=>{
+    INV=s.docs.map(d=>({id:d.id,...d.data()}));
+    if(!invF)s.docChanges().forEach(c=>{if(c.type==='added'&&!c.doc.metadata.hasPendingWrites){const i=c.doc.data();notify((U[i.from]?.name||'شخص')+' دعاك للانضمام إلى '+i.gname,'goinv',c.doc.id)}});
+    invF=false;draw();
+  }));
   if(isAdm(u)){
     subs.push(db.collection('reports').onSnapshot(s=>{
       REP=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.at||0)-(a.at||0));
@@ -148,12 +165,14 @@ function notes(){
   const o=seen(),a=[];
   R.forEach(r=>{if(!r.ok&&r.to===me.uid)a.push({n:1,t:nm(r.from)+' أرسل لك طلب صداقة',a:'goreq',id:''});if(r.ok&&r.from===me.uid&&r.at&&!o['acc'+r.id])a.push({n:1,t:nm(r.to)+' قبل طلب صداقتك',a:'goacc',id:r.to})});
   G.filter(g=>g.owner===me.uid).forEach(g=>g.pending.forEach(i=>a.push({n:1,t:nm(i)+' يريد الانضمام إلى '+esc(g.name),a:'goinfo',id:g.id})));
+  INV.forEach(i=>a.push({n:1,t:nm(i.from)+' دعاك للانضمام إلى '+esc(i.gname),a:'goinv',id:i.id}));
   if(isAdm(me)&&REP.length)a.push({n:REP.length,t:'بلاغات تنتظر مراجعتك',a:'goadmin',id:''});
   chats().forEach(c=>{const n=(c.last?.n||0)-(o[c.p]||0);if(n>0&&c.last.by!==me.uid)a.push({n,t:c.name?'رسائل جديدة في '+esc(c.name):'رسائل من '+nm(c.last.by),a:c.name?'open':'dm',id:c.name?c.id:c.last.by})});
   return a;
 }
 const seen=()=>{try{return JSON.parse(localStorage['seen'+me.uid]||'{}')}catch{return{}}};
 const mark=(k,n)=>{const o=seen();o[k]=n;try{localStorage['seen'+me.uid]=JSON.stringify(o)}catch{}};
+const friendsOf=()=>R.filter(r=>r.ok&&r.ids.includes(me.uid)).map(r=>r.ids.find(x=>x!==me.uid)).filter(x=>U[x]).map(uid=>({uid,...U[uid]}));
 const chats=()=>[...G.filter(g=>g.members.includes(me.uid)).map(g=>({...g,p:'groups/'+g.id})),...D.map(d=>({...d,p:'dms/'+d.id}))];
 function badges(){
   if(!me)return;
@@ -195,7 +214,7 @@ function showInfo(){
     +(own?gi('appr','',IC.shield,'موافقة المسؤول','الانضمام يحتاج قبولك','',`<span class="switch${g.approval?' on':''}"><i></i></span>`):''))
   +(own&&g.pending.length?sec('طلبات الانضمام',g.pending.map(i=>ritem(`${face(U[i]?.photo)}<span class="gt"><b>${nm(i)}</b><small><bdi dir="ltr">@${esc(U[i]?.username)}</bdi></small></span>${B('ok','قبول',i)}${B('no','رفض',i)}`)).join('')):'')
   +(own&&g.banned.length?sec('المحظورون من المجموعة',g.banned.map(i=>ritem(`${face(U[i]?.photo)}<span class="gt"><b>${nm(i)}</b></span>${B('gunban','رفع الحظر',i)}`)).join('')):'')
-  +(own?'':sec('',gi('leave','',IC.out,'مغادرة المجموعة','','danger')));
+  +sec('دعوة صديق',friendsOf().filter(f=>!g.members.includes(f.uid)).map(f=>ritem(`${face(f.photo)}<span class="gt"><b>${nm(f.uid)}</b></span>${B('invite','دعوة',f.uid)}`)).join('')||'<p class="empty">لا يوجد أصدقاء لدعوتهم</p>')+(own?'':sec('',gi('leave','',IC.out,'مغادرة المجموعة','','danger')))+(own||isAdm(me)?sec('',gi('delgroup','','M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13','حذف المجموعة','','danger')):'');
 }
 
 function memberList(){
@@ -259,6 +278,11 @@ const A={
   myname:()=>show(()=>`<h3>تغيير الاسم</h3><input id="myn" value="${esc(U[me.uid]?.name)}" maxlength="40">`+B('savename','حفظ')+B('close','إلغاء')),
   savename:()=>{const name=v('#myn');if(name){hide();return db.doc('users/'+me.uid).update({name})}},
   goreq:()=>{sub='in';A.tab('friends')},
+  goinv:id=>{const i=INV.find(x=>x.id===id);if(!i)return toast('لم تعد الدعوة موجودة');show(()=>`<h3>دعوة للانضمام</h3><p>${nm(i.from)} يدعوك إلى <b>${esc(i.gname)}</b></p><div class="sbtns">${B('invok','انضمام',id)}${B('invno','رفض',id)}</div>`)},
+  async invok(id){const i=INV.find(x=>x.id===id);if(!i)return;const b=db.batch();b.update(db.doc('groups/'+i.gid),{members:F.arrayUnion(me.uid)});b.delete(db.doc('invites/'+id));await b.commit();hide();toast('تم الانضمام إلى '+i.gname);A.tab('groups')},
+  async invno(id){await db.doc('invites/'+id).delete();hide()},
+  async invite(uid){const g=gr();if(!g)return;await db.doc('invites/'+g.id+'_'+uid).set({gid:g.id,gname:g.name,from:me.uid,to:uid,at:Date.now()});toast('أُرسلت الدعوة')},
+  delgroup:async()=>{const g=gr();if(!g)return;if(!(g.owner===me.uid||isAdm(me)))return toast('هذا للمنشئ أو الإدارة فقط');await A.delg(g.id);path=null;A.back()},
   goacc:id=>{const r=rel(id);if(r)mark('acc'+r.id,1);return A.dm(id)},
   goinfo:id=>{path='groups/'+id;A.info()},
   goadmin:()=>A.tab('admin'),
@@ -292,7 +316,7 @@ const A={
     }
     signingUp=false;
   },
-  tab:t=>{stop();tab=t;document.activeElement.blur();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.id===t));draw();anim();scrollTo(0,0)},
+  tab:t=>{const order=['groups','search','friends','notes','set','admin'];const dir=order.indexOf(t)>=order.indexOf(tab)?'fwd':'bwd';stop();tab=t;document.activeElement.blur();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.id===t));draw();anim(dir);scrollTo(0,0)},
   sub:k=>{sub=k;document.activeElement.blur();draw();anim()},
   async mail(){const d=await db.doc('emails/'+(v('#q').toLowerCase()||'-')).get();if(!d.exists)return toast('لا يوجد');const n=U[d.data().uid];$('#q').value=n.username;$('#q').dispatchEvent(new Event('input',{bubbles:true}))},
   add:id=>db.doc(`requests/${me.uid}_${id}`).set({from:me.uid,to:id,ids:[me.uid,id],ok:false}),
@@ -355,7 +379,7 @@ const A={
   del:id=>{hide();return confirm('حذف الرسالة؟')&&db.doc(`${path}/messages/${id}`).delete()},
   async rep(id){hide();const m=msgs[id];await db.collection('reports').add({uid:m.uid,text:m.text||(m.img?'(صورة)':'(تسجيل صوتي)'),ref:`${path}/messages/${id}`,by:me.uid,at:Date.now()});toast('أُرسل البلاغ للإدارة')},
   theme:()=>{localStorage.theme=document.documentElement.classList.toggle('light')?'light':'dark';draw()},
-  async notif(){if(!window.Notification)return toast('غير مدعوم');if(Notification.permission!=='granted'){await Notification.requestPermission();localStorage.notif=''}else localStorage.notif=localStorage.notif==='off'?'':'off';draw()},
+  async notif(){if(!window.Notification)return toast('المتصفح لا يدعم الإشعارات');if(Notification.permission==='denied')return toast('الإشعارات مرفوضة، فعّلها من إعدادات الموقع في المتصفح');if(Notification.permission!=='granted'){const r=await Notification.requestPermission();if(r!=='granted')return toast('لم تُفعَّل الإشعارات');localStorage.notif=''}else localStorage.notif=localStorage.notif==='off'?'':'off';draw()},
   install:()=>installer?installer.prompt():toast('من قائمة المتصفح: إضافة إلى الشاشة الرئيسية'),
   out:()=>auth.signOut(),
   async cpw(){await reauth();await me.updatePassword(v('#npw'));toast('تم تغيير كلمة السر')},
