@@ -303,7 +303,7 @@ const A={
     const ids=[me.uid,id].sort(),p='dms/'+ids.join('_');await db.doc(p).set({ids},{merge:true});open(p);anim('fwd');$('#title').innerHTML=face(U[id]?.photo)+nm(id);badges()},
   who:id=>{const f=()=>profile(id);f.live=true;show(f)},
   plus:()=>{adding=!adding;document.activeElement.blur();draw();$('#gname')?.focus()},
-  async newg(){if(v('#gname'))await db.collection('groups').add({name:v('#gname'),photo:'',owner:me.uid,members:[me.uid],pending:[],muted:[],banned:[],approval:false});$('#gname').value='';adding=false;document.activeElement.blur();draw()},
+  async newg(){const name=v('#gname');if(!name)return toast('اكتب اسم المجموعة');try{await db.collection('groups').add({name:name.slice(0,40),photo:'',owner:me.uid,members:[me.uid],pending:[],muted:[],banned:[],approval:false,createdAt:Date.now()});$('#gname').value='';adding=false;document.activeElement.blur();toast('تم إنشاء المجموعة');draw()}catch(e){console.error('newg',e);toast('تعذر إنشاء المجموعة: '+(e.code||e.message))}},
   join:id=>db.doc('groups/'+id).update({[G.find(g=>g.id===id).approval?'pending':'members']:F.arrayUnion(me.uid)}),
   open:id=>{open('groups/'+id);anim('fwd');badges()},
   back:()=>{stop();draw();anim('bwd')},

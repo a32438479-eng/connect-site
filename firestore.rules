@@ -62,7 +62,7 @@ service cloud.firestore {
 
     // طلبات الصداقة (ok=true يعني صداقة مقبولة)
     match /requests/{id} {
-      allow read: if signedIn() && me() in resource.data.ids;
+      allow read: if signedIn() && (me() in resource.data.ids || isAdmin());
       allow create: if notBanned() && request.resource.data.from == me()
         && id == me() + '_' + request.resource.data.to
         && request.resource.data.ids == [me(), request.resource.data.to]
@@ -74,13 +74,13 @@ service cloud.firestore {
 
     // المراسلة الخاصة بين صديقين (المعرّف = الطرفان مرتبين بـ _)
     match /dms/{pair} {
-      allow read: if signedIn() && me() in pair.split('_');
+      allow read: if signedIn() && (me() in pair.split('_') || isAdmin());
       allow create, update: if notBanned() && me() in pair.split('_')
         && areFriends(pair.split('_')[0], pair.split('_')[1]);
       allow delete: if isAdmin();
 
       match /messages/{m} {
-        allow read: if signedIn() && me() in pair.split('_');
+        allow read: if signedIn() && (me() in pair.split('_') || isAdmin());
         allow create: if notBanned() && request.resource.data.uid == me()
           && me() in pair.split('_')
           && areFriends(pair.split('_')[0], pair.split('_')[1]);
@@ -97,8 +97,20 @@ service cloud.firestore {
         && me() in request.resource.data.members;
       allow update: if isAdmin()
         || (notBanned() && resource.data.owner == me())
-        || (notBanned() && me() in resource.data.members
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'pending']));
+        || (notBanned() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'pending', 'muted', 'banned', 'approval']) && (
+              // انضمام لمجموعة مفتوحة: يضيف نفسه إلى الأعضاء فقط
+              (!resource.data.approval && !(me() in resource.data.members) && me() in request.resource.data.members
+                && request.resource.data.members.size() == resource.data.members.size() + 1)
+           // طلب انضمام لمجموعة بموافقة: يضيف نفسه إلى الطلبات فقط
+           || (resource.data.approval && !(me() in resource.data.members) && me() in request.resource.data.pending
+                && request.resource.data.pending.size() == resource.data.pending.size() + 1)
+           // مغادرة: يزيل نفسه فقط
+           || (me() in resource.data.members && !(me() in request.resource.data.members)
+                && request.resource.data.members.size() == resource.data.members.size() - 1)
+           // إلغاء طلبه
+           || (me() in resource.data.pending && !(me() in request.resource.data.pending)
+                && request.resource.data.pending.size() == resource.data.pending.size() - 1)
+            ));
       allow delete: if isAdmin() || (signedIn() && resource.data.owner == me());
 
       match /messages/{m} {
