@@ -108,7 +108,7 @@ auth.onAuthStateChanged(async u=>{
   subs.push(db.collection('groups').onSnapshot(s=>{G=s.docs.map(d=>({id:d.id,members:[],pending:[],muted:[],banned:[],approval:false,...d.data()}));if(!gf)last(s);gf=false;draw()}));
   subs.push(db.collection('dms').where('ids','array-contains',u.uid).onSnapshot(s=>{D=s.docs.map(d=>({id:d.id,...d.data()}));last(s);draw()}));
   const N=(id,t,d)=>`<button data-a="tab" data-id="${id}" aria-label="${t}" title="${t}" class="${id===tab?'on':''}"><svg viewBox="0 0 24 24"><path d="${d}"/></svg></button>`;
-  $('#nav').innerHTML=N('groups','الرئيسية','M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10')+N('search','بحث','M11 4a7 7 0 1 0 .1 0M16 16l5 5')+N('friends','الأصدقاء','M9 4a4 4 0 1 0 .1 0M2 21c0-4 3-7 7-7s7 3 7 7M17 5a3 3 0 0 1 0 6M18 14c3 1 4 3 4 7')+N('notes','الإشعارات','M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4')+N('set','حسابي','M12 3a5 5 0 1 0 .1 0M4 21c0-4 4-6 8-6s8 2 8 6')+(isAdm(me)?N('admin','الإدارة','M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z'):'');
+  $('#nav').innerHTML=N('groups','الرئيسية','M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10')+N('recent','الأخيرة','M12 7v5l3 2M12 3a9 9 0 1 0 .1 0')+N('search','بحث','M11 4a7 7 0 1 0 .1 0M16 16l5 5')+N('friends','الأصدقاء','M9 4a4 4 0 1 0 .1 0M2 21c0-4 3-7 7-7s7 3 7 7M17 5a3 3 0 0 1 0 6M18 14c3 1 4 3 4 7')+N('notes','الإشعارات','M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4')+N('set','حسابي','M12 3a5 5 0 1 0 .1 0M4 21c0-4 4-6 8-6s8 2 8 6')+(isAdm(me)?N('admin','الإدارة','M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z'):'');
 });
 
 function login(reg){
@@ -126,7 +126,7 @@ function draw(){
   if(me&&chatOff)title();
   if(!me||chatOff||document.activeElement?.tagName==='INPUT')return;
   let h='';
-  head({groups:'المجموعات',search:'بحث',friends:'الأصدقاء',set:'حسابي',admin:'الإدارة',notes:'الإشعارات'}[tab],tab==='groups');
+  head({recent:'الأخيرة',groups:'المجموعات',search:'بحث',friends:'الأصدقاء',set:'حسابي',admin:'الإدارة',notes:'الإشعارات'}[tab],tab==='groups');
   const person=id=>{const r=rel(id);return `<div class="row">${face(U[id]?.photo)}<div class="who"><b>${nm(id)}</b><small><bdi dir="ltr">@${esc(U[id]?.username)}</bdi></small></div>${!r?B('add','إضافة',id):r.ok?B('dm','مراسلة',id)+B('unf','إزالة',r.id):r.from===me.uid?B('unf','إلغاء الطلب',r.id):B('acc','قبول',r.id)+B('unf','رفض',r.id)}</div>`};
 
   if(tab==='groups')h=(adding?'<div class="sheet">'+inp('gname','اسم المجموعة')+B('newg','إنشاء')+'</div>':'')+inp('q','ابحث عن مجموعة')+G.map(g=>{
@@ -141,6 +141,7 @@ function draw(){
     h='<div class="seg">'+Object.entries(L).map(([k,[t,a]])=>`<button data-a="sub" data-id="${k}" class="${k===sub?'on':''}">${t}${k==='in'&&a.length?' ('+a.length+')':''}</button>`).join('')+'</div>'+(L[sub][1].map(person).join('')||'<p class="empty">لا يوجد أحد هنا</p>');
   }
 
+  if(tab==='recent')h=recentIds().map(id=>G.find(g=>g.id===id)).filter(Boolean).map(g=>`<button class="item-btn" data-a="open" data-id="${g.id}">${av(g.photo)||'<span class="av">👥</span>'}<b>${esc(g.name)}</b><small>${g.members.length} عضو</small></button>`).join('')||'<p class="empty">لم تدخل أي مجموعة بعد</p>';
   if(tab==='notes')h=notes().map(x=>`<button class="item-btn note" data-a="${x.a}" data-id="${esc(x.id)}">${x.t}<b>${x.n}</b></button>`).join('')||'<p class="empty">لا توجد إشعارات جديدة</p>';
 
   if(tab==='set'){const I_=U[me.uid]||{};
@@ -155,6 +156,7 @@ function draw(){
     +sec(`الأشخاص (${others.length})`,others.map(i=>personAdmin(i)).join('')||'<p class="empty">لا يوجد أشخاص</p>')
     +sec(`المجموعات (${G.length})`,G.map(g=>ritem(`<span class="gt"><b>${esc(g.name)}</b><small>${g.members.length} عضو</small></span>${B('delg','حذف',g.id)}`)).join('')||'<p class="empty">لا توجد مجموعات</p>');
   }
+  $('#view').className='';
   $('#view').innerHTML=h;
 }
 
@@ -170,6 +172,7 @@ function notes(){
   chats().forEach(c=>{const n=(c.last?.n||0)-(o[c.p]||0);if(n>0&&c.last.by!==me.uid)a.push({n,t:c.name?'رسائل جديدة في '+esc(c.name):'رسائل من '+nm(c.last.by),a:c.name?'open':'dm',id:c.name?c.id:c.last.by})});
   return a;
 }
+const recentIds=()=>{try{return JSON.parse(localStorage['recent'+me.uid]||'[]')}catch{return[]}};
 const seen=()=>{try{return JSON.parse(localStorage['seen'+me.uid]||'{}')}catch{return{}}};
 const mark=(k,n)=>{const o=seen();o[k]=n;try{localStorage['seen'+me.uid]=JSON.stringify(o)}catch{}};
 const friendsOf=()=>R.filter(r=>r.ok&&r.ids.includes(me.uid)).map(r=>r.ids.find(x=>x!==me.uid)).filter(x=>U[x]).map(uid=>({uid,...U[uid]}));
@@ -182,7 +185,7 @@ function badges(){
 }
 
 function open(p){
-  stop();path=p;const g=gr();head(g?'المجموعة':'محادثة');
+  stop();path=p;if(p.startsWith('groups/')){const id=p.slice(7),r=recentIds().filter(x=>x!==id);r.unshift(id);try{localStorage['recent'+me.uid]=JSON.stringify(r.slice(0,30))}catch{}}const g=gr();head(g?'المجموعة':'محادثة');
   document.body.classList.add('chat');title();
   back('back');
   $('#view').innerHTML='<div id="msgs"></div><div id="rp" hidden></div>'
@@ -196,7 +199,7 @@ function open(p){
       const m=msgs[d.id]=d.data(),mine=m.uid===me.uid,u=U[m.uid]||{},c={};
       Object.values(m.re||{}).forEach(e=>c[e]=(c[e]||0)+1);
       const body=m.img?.startsWith('data:image/')?`<img src="${esc(m.img)}">`:m.audio?.startsWith('data:audio/')?`<audio controls src="${esc(m.audio)}"></audio>`:`<span class="txt">${esc(m.text)}</span>`;
-      const head_=mine?'':`<div class="mhead">${face(u.photo)}<span class="mname">${nm(m.uid)}<small><bdi dir="ltr">@${esc(u.username)}</bdi></small></span></div>`;
+      const gNick=path.startsWith('groups/')?gr()?.nicks?.[m.uid]:'';const head_=mine?'':`<div class="mhead"><button class="mwho" data-a="who" data-id="${m.uid}" aria-label="الملف">${face(u.photo)}</button><span class="mname">${gNick?esc(gNick):nm(m.uid)}<small><bdi dir="ltr">@${esc(u.username)}</bdi></small></span></div>`;
       const chips=Object.entries(c).map(([e,n])=>`<button class="chip${m.re?.[me.uid]===e?' mine':''}" data-a="re" data-id="${d.id}">${esc(e)}${n>1?' '+n:''}</button>`).join('');
       return `<div class="mrow${mine?' me':''}" data-m="${d.id}">${head_}<div class="bubble">${m.reply?`<blockquote>${esc(m.reply)}</blockquote>`:''}${body}<time>${new Date(m.at).toLocaleTimeString('ar-u-nu-latn',{hour:'2-digit',minute:'2-digit'})}${m.edited?' · معدلة':''}</time>${chips}</div></div>`;
     }).join('');
@@ -209,12 +212,13 @@ function showInfo(){
   head('إعدادات المجموعة');
   back('chat');
   $('#view').innerHTML=`<div class="hero">${av(g.photo)||'<span class="av">👥</span>'}<h3>${esc(g.name)}</h3><p>${g.members.length} عضو${own?' · أنت المنشئ':''}</p></div>`
-  +sec('المجموعة',gi('rename','',IC.pen,'تغيير الاسم')+gi('photo','',IC.img,'تغيير الصورة'))
+  +sec('المجموعة',gi('rename','',IC.pen,'تغيير الاسم')+gi('photo','',IC.img,'تغيير الصورة')+gi('nick','',IC.users,'كنيتي في المجموعة',esc(g.nicks?.[me.uid]||'بدون كنية')))
   +sec('الأعضاء',gi('members','',IC.users,'الأعضاء',`${g.members.length} عضو`)
     +(own?gi('appr','',IC.shield,'موافقة المسؤول','الانضمام يحتاج قبولك','',`<span class="switch${g.approval?' on':''}"><i></i></span>`):''))
+  +sec('الدعوات',gi('invlist','',IC.users,'دعوة أصدقاء',`${friendsOf().filter(f=>!g.members.includes(f.uid)).length} متاح`))
   +(own&&g.pending.length?sec('طلبات الانضمام',g.pending.map(i=>ritem(`${face(U[i]?.photo)}<span class="gt"><b>${nm(i)}</b><small><bdi dir="ltr">@${esc(U[i]?.username)}</bdi></small></span>${B('ok','قبول',i)}${B('no','رفض',i)}`)).join('')):'')
   +(own&&g.banned.length?sec('المحظورون من المجموعة',g.banned.map(i=>ritem(`${face(U[i]?.photo)}<span class="gt"><b>${nm(i)}</b></span>${B('gunban','رفع الحظر',i)}`)).join('')):'')
-  +sec('دعوة صديق',friendsOf().filter(f=>!g.members.includes(f.uid)).map(f=>ritem(`${face(f.photo)}<span class="gt"><b>${nm(f.uid)}</b></span>${B('invite','دعوة',f.uid)}`)).join('')||'<p class="empty">لا يوجد أصدقاء لدعوتهم</p>')+(own?'':sec('',gi('leave','',IC.out,'مغادرة المجموعة','','danger')))+(own||isAdm(me)?sec('',gi('delgroup','','M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13','حذف المجموعة','','danger')):'');
+  +(own?'':sec('',gi('leave','',IC.out,'مغادرة المجموعة','','danger')))+(own||isAdm(me)?sec('',gi('delgroup','','M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13','حذف المجموعة','','danger')):'');
 }
 
 function memberList(){
@@ -232,7 +236,7 @@ function profile(id){
     else if(!r)acts+=gi('add',id,IC.plus,'إضافة صديق');
     else if(r.to===me.uid)acts+=gi('acc',r.id,IC.ok,'قبول طلب الصداقة')+gi('unf',r.id,IC.x,'رفض الطلب','','danger');
   }
-  if(own&&inG&&id!==me.uid)acts+=gi('mute',id,IC.mute,g.muted.includes(id)?'إلغاء الكتم':'كتم في المجموعة')+gi('gban',id,IC.ban,'حظر من المجموعة','','danger')+gi('kick',id,IC.out,'إزالة من المجموعة','','danger');
+  if(own&&inG&&id!==me.uid)acts+=gi('mute',id,IC.mute,g.muted.includes(id)?'إلغاء الكتم':'كتم في المجموعة')+gi('gban',id,IC.ban,'حظر من المجموعة','','danger')+gi('kick',id,IC.out,'إزالة من المجموعة','','danger')+gi('delmsgs',id,'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13','حذف رسائله في المجموعة','','danger');
   return `<div class="hero">${face(u.photo)}<h3>${nm(id)}</h3><p dir="ltr">@${esc(u.username)}</p></div>`
    +sec('فحص الحساب',kv('الجنس',esc(u.gender||'غير محدد'))+kv('العلاقة بك',st)+(inG?kv('في هذه المجموعة',g.owner===id?'المنشئ':'عضو')+(g.muted.includes(id)?kv('الحالة','مكتوم في المجموعة'):''):''))
    +(acts?sec('إجراءات',acts):'')
@@ -278,6 +282,10 @@ const A={
   myname:()=>show(()=>`<h3>تغيير الاسم</h3><input id="myn" value="${esc(U[me.uid]?.name)}" maxlength="40">`+B('savename','حفظ')+B('close','إلغاء')),
   savename:()=>{const name=v('#myn');if(name){hide();return db.doc('users/'+me.uid).update({name})}},
   goreq:()=>{sub='in';A.tab('friends')},
+  invlist:()=>{const g=gr();if(!g)return;show(()=>`<h3>دعوة صديق</h3>`+(friendsOf().filter(f=>!g.members.includes(f.uid)).map(f=>`<div class="item">${face(f.photo)}<b>${nm(f.uid)}</b>${B('invite','دعوة',f.uid)}</div>`).join('')||'<p class="empty">لا يوجد أصدقاء لدعوتهم</p>'))},
+  nick:()=>{const g=gr();if(!g)return;show(()=>`<h3>كنيتك في المجموعة</h3>`+inp('nickv','اكتب كنيتك')+B('savenick','حفظ')+B('close','إلغاء'));$('#nickv').value=g.nicks?.[me.uid]||''},
+  async savenick(){const t=v('#nickv').slice(0,30);hide();await gset({['nicks.'+me.uid]:t})},
+  async delmsgs(id){const g=gr();if(!g||g.owner!==me.uid)return toast('هذا للمنشئ فقط');if(!confirm('حذف كل رسائل هذا العضو في المجموعة؟'))return;hide();const q=await db.collection(`groups/${g.id}/messages`).where('uid','==',id).get();await Promise.all(q.docs.map(d=>d.ref.delete()));toast('تم حذف الرسائل')},
   goinv:id=>{const i=INV.find(x=>x.id===id);if(!i)return toast('لم تعد الدعوة موجودة');show(()=>`<h3>دعوة للانضمام</h3><p>${nm(i.from)} يدعوك إلى <b>${esc(i.gname)}</b></p><div class="sbtns">${B('invok','انضمام',id)}${B('invno','رفض',id)}</div>`)},
   async invok(id){const i=INV.find(x=>x.id===id);if(!i)return;const b=db.batch();b.update(db.doc('groups/'+i.gid),{members:F.arrayUnion(me.uid)});b.delete(db.doc('invites/'+id));await b.commit();hide();toast('تم الانضمام إلى '+i.gname);A.tab('groups')},
   async invno(id){await db.doc('invites/'+id).delete();hide()},
@@ -316,8 +324,8 @@ const A={
     }
     signingUp=false;
   },
-  tab:t=>{const order=['groups','search','friends','notes','set','admin'];const dir=order.indexOf(t)>=order.indexOf(tab)?'fwd':'bwd';stop();tab=t;document.activeElement.blur();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.id===t));draw();anim(dir);scrollTo(0,0)},
-  sub:k=>{sub=k;document.activeElement.blur();draw();anim()},
+  tab:t=>{const order=['groups','recent','search','friends','notes','set','admin'];const dir=order.indexOf(t)>=order.indexOf(tab)?'fwd':'bwd';stop();tab=t;document.activeElement.blur();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.id===t));draw();anim(dir);scrollTo(0,0)},
+  sub:k=>{const o=['in','out','sug','fr'];const dir=o.indexOf(k)>=o.indexOf(sub)?'fwd':'bwd';sub=k;document.activeElement.blur();draw();anim(dir)},
   async mail(){const d=await db.doc('emails/'+(v('#q').toLowerCase()||'-')).get();if(!d.exists)return toast('لا يوجد');const n=U[d.data().uid];$('#q').value=n.username;$('#q').dispatchEvent(new Event('input',{bubbles:true}))},
   add:id=>db.doc(`requests/${me.uid}_${id}`).set({from:me.uid,to:id,ids:[me.uid,id],ok:false}),
   acc:id=>db.doc('requests/'+id).update({ok:true,at:Date.now()}),
