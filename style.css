@@ -145,3 +145,10 @@ main.fwd>:not(.bar),main.bwd>:not(.bar){animation-duration:.42s;animation-timing
 .banner.show{transform:translateY(0) scale(1);opacity:1}
 .bn-ic{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#3d6cff,#8a4dff);display:grid;place-items:center;flex:none;font-size:16px}
 .bn-t{flex:1;font-size:14px;line-height:1.45}
+
+/* ===== صورة المرسل بجانب الرسالة، والاسم فوقها ===== */
+.mrow:not(.me){display:flex;align-items:flex-end;gap:8px}
+.mrow:not(.me) .mcol{display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:82%}
+.mrow:not(.me) .mname{margin:0 4px 3px;font-size:12px}
+.mwho{background:none;border:0;padding:0;flex:none;cursor:pointer}
+.mwho .av{width:28px;height:28px;font-size:12px}

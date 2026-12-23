@@ -98,7 +98,7 @@ service cloud.firestore {
         && me() in request.resource.data.members;
       allow update: if isAdmin()
         || (notBanned() && resource.data.owner == me())
-        || (notBanned() && me() in resource.data.members && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nicks']))
+        || (notBanned() && me() in resource.data.members && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nicks', 'last']))
         || (notBanned() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'pending', 'muted', 'banned', 'approval']) && (
               // انضمام لمجموعة مفتوحة: يضيف نفسه إلى الأعضاء فقط
               (!resource.data.approval && !(me() in resource.data.members) && me() in request.resource.data.members

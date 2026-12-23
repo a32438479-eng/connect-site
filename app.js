@@ -202,9 +202,9 @@ function open(p){
       const m=msgs[d.id]=d.data(),mine=m.uid===me.uid,u=U[m.uid]||{},c={};
       Object.values(m.re||{}).forEach(e=>c[e]=(c[e]||0)+1);
       const body=m.img?.startsWith('data:image/')?`<img src="${esc(m.img)}">`:m.audio?.startsWith('data:audio/')?`<audio controls src="${esc(m.audio)}"></audio>`:`<span class="txt">${esc(m.text)}</span>`;
-      const gNick=path.startsWith('groups/')?gr()?.nicks?.[m.uid]:'';const head_=mine?'':`<div class="mhead"><button class="mwho" data-a="who" data-id="${m.uid}" aria-label="الملف">${face(u.photo)}</button><span class="mname">${gNick?esc(gNick):nm(m.uid)}<small><bdi dir="ltr">@${esc(u.username)}</bdi></small></span></div>`;
+      const gNick=path.startsWith('groups/')?gr()?.nicks?.[m.uid]:'';const head_=mine?'':`<button class="mwho" data-a="who" data-id="${m.uid}" aria-label="الملف">${face(u.photo)}</button>`;const nameLine=mine?'':`<span class="mname">${gNick?esc(gNick):nm(m.uid)}<small><bdi dir="ltr">@${esc(u.username)}</bdi></small></span>`;
       const chips=Object.entries(c).map(([e,n])=>`<button class="chip${m.re?.[me.uid]===e?' mine':''}" data-a="re" data-id="${d.id}">${esc(e)}${n>1?' '+n:''}</button>`).join('');
-      return `<div class="mrow${mine?' me':''}" data-m="${d.id}">${head_}<div class="bubble">${m.reply?`<blockquote>${esc(m.reply)}</blockquote>`:''}${body}<time>${new Date(m.at).toLocaleTimeString('ar-u-nu-latn',{hour:'2-digit',minute:'2-digit'})}${m.edited?' · معدلة':''}</time>${chips}</div></div>`;
+      return `<div class="mrow${mine?' me':''}" data-m="${d.id}">${head_}<div class="mcol">${nameLine}<div class="bubble">${m.reply?`<blockquote>${esc(m.reply)}</blockquote>`:''}${body}<time>${new Date(m.at).toLocaleTimeString('ar-u-nu-latn',{hour:'2-digit',minute:'2-digit'})}${m.edited?' · معدلة':''}</time>${chips}</div></div></div>`;
     }).join('');
     scrollTo(0,1e9)});
 }
