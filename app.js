@@ -68,7 +68,10 @@ let path,msgs={},reply=null;
 let rec=null,micBusy=false,tick,tm;
 
 const head=(t,plus)=>{delete $('#title').dataset.a;$('#back').hidden=true;$('#title').textContent=t;$('#plus').hidden=!plus};
-const anim=(c='in')=>{const m=$('#view');m.className='';void m.offsetWidth;m.className=c};
+let skipPush=false;
+const anim=(c='in')=>{const m=$('#view');m.className='';void m.offsetWidth;m.className=c;if(!skipPush&&c!=='bwd'){try{history.pushState({a:1},'')}catch{}}};
+// زر الرجوع في الهاتف: يغلق النافذة المفتوحة أولاً، ثم يرجع خطوة داخل التطبيق
+window.addEventListener('popstate',()=>{skipPush=true;try{if(!$('#ov').hidden)hide();else A.back()}finally{skipPush=false}});
 const show=f=>{$('#ov').className='';sheet=f;$('#ov').innerHTML='<div class="card">'+f()+'</div>';$('#ov').hidden=false};
 const hide=()=>{sheet=null;$('#ov').hidden=true};
 const back=a=>{$('#back').hidden=false;$('#back').dataset.a=a};
