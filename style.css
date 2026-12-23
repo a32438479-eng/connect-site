@@ -152,3 +152,13 @@ main.fwd>:not(.bar),main.bwd>:not(.bar){animation-duration:.42s;animation-timing
 .mrow:not(.me) .mname{margin:0 4px 3px;font-size:12px}
 .mwho{background:none;border:0;padding:0;flex:none;cursor:pointer}
 .mwho .av{width:28px;height:28px;font-size:12px}
+
+/* ===== صورة المرسل بجانب الرسالة (تصحيح نهائي) ===== */
+.mrow:not(.me){flex-direction:row!important;align-items:flex-end;gap:8px;max-width:100%}
+.mrow:not(.me) .mwho{display:block;width:28px;height:28px;flex:none;margin:0}
+.mrow:not(.me) .mwho .av{margin:0}
+/* ===== انزلاق التبويبات ===== */
+#view.fwd>:not(.bar),#view.bwd>:not(.bar),#view.in>:not(.bar){animation-duration:.42s;animation-fill-mode:both;animation-timing-function:cubic-bezier(.22,.8,.2,1)}
+#view.fwd>:not(.bar){animation-name:fwd}
+#view.bwd>:not(.bar){animation-name:bwd}
+#view.in>:not(.bar){animation-name:in}

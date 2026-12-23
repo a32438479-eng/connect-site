@@ -144,12 +144,12 @@ function draw(){
     h='<div class="seg">'+Object.entries(L).map(([k,[t,a]])=>`<button data-a="sub" data-id="${k}" class="${k===sub?'on':''}">${t}${k==='in'&&a.length?' ('+a.length+')':''}</button>`).join('')+'</div>'+(L[sub][1].map(person).join('')||'<p class="empty">لا يوجد أحد هنا</p>');
   }
 
-  if(tab==='recent')h=recentIds().map(id=>G.find(g=>g.id===id)).filter(Boolean).map(g=>`<button class="item-btn" data-a="open" data-id="${g.id}">${av(g.photo)||'<span class="av">👥</span>'}<b>${esc(g.name)}</b><small>${g.members.length} عضو</small></button>`).join('')||'<p class="empty">لم تدخل أي مجموعة بعد</p>';
+  if(tab==='recent')h=recentIds().map(id=>G.find(g=>g.id===id&&g.members.includes(me.uid))).filter(Boolean).map(g=>`<button class="item-btn" data-a="open" data-id="${g.id}">${av(g.photo)||'<span class="av">👥</span>'}<b>${esc(g.name)}</b><small>${g.members.length} عضو</small></button>`).join('')||'<p class="empty">لم تدخل أي مجموعة بعد</p>';
   if(tab==='notes')h=notes().map(x=>`<button class="item-btn note" data-a="${x.a}" data-id="${esc(x.id)}">${x.t}<b>${x.n}</b></button>`).join('')||'<p class="empty">لا توجد إشعارات جديدة</p>';
 
   if(tab==='set'){const I_=U[me.uid]||{};
     const row=(a,t)=>`<button data-a="${a}">${t}</button>`;
-    h=`<div class="hero">${face(I_.photo)}<h3>${esc(I_.name)}</h3><p dir="ltr">@${esc(I_.username)}</p></div><div class="list">`+row('myphoto','تغيير الصورة')+row('myname','تغيير الاسم')+'</div><div class="sheet">'+inp('cur','كلمة السر الحالية','password')+inp('npw','كلمة سر جديدة','password')+row('cpw','تغيير كلمة السر')+'</div><div class="sheet">'+inp('nmail','إيميل جديد','email')+row('cmail','تغيير الإيميل')+'</div><div class="list low">'+sw('theme','الوضع الليلي',!document.documentElement.classList.contains('light'))+sw('notif','الإشعارات',localStorage.notif!=='off'&&window.Notification?.permission==='granted')+row('install','تثبيت على الشاشة الرئيسية')+'</div><div class="list">'+row('out','تسجيل الخروج')+'</div>'}
+    h=`<div class="hero">${face(I_.photo)}<h3>${esc(I_.name)}</h3><p dir="ltr">@${esc(I_.username)}</p></div><div class="list">`+row('myphoto','تغيير الصورة')+row('myname','تغيير الاسم')+'</div><div class="sheet">'+inp('cur','كلمة السر الحالية','password')+inp('npw','كلمة سر جديدة','password')+row('cpw','تغيير كلمة السر')+'</div><div class="sheet">'+inp('nmail','إيميل جديد','email')+row('cmail','تغيير الإيميل')+'</div><div class="list low">'+sw('theme','الوضع الليلي',!document.documentElement.classList.contains('light'))+sw('notif','الإشعارات',localStorage.notif!=='off'&&window.Notification?.permission==='granted')+row('install','تثبيت على الشاشة الرئيسية')+row('mic','تفعيل الميكروفون')+'</div><div class="list">'+row('out','تسجيل الخروج')+'</div>'}
 
   if(tab==='admin'&&isAdm(me)){
     const L=[[1,'يوم'],[7,'أسبوع'],[30,'شهر'],[90,'٣ أشهر'],[365,'سنة'],[0,'دائماً']];
@@ -168,12 +168,12 @@ const personAdmin=i=>ritem(`<span class="gt"><b>${nm(i)}</b><small><bdi dir="ltr
 
 function notes(){
   const o=seen(),a=[];
-  R.forEach(r=>{if(!r.ok&&r.to===me.uid)a.push({n:1,t:nm(r.from)+' أرسل لك طلب صداقة',a:'goreq',id:''});if(r.ok&&r.from===me.uid&&r.at&&!o['acc'+r.id])a.push({n:1,t:nm(r.to)+' قبل طلب صداقتك',a:'goacc',id:r.to})});
+  R.forEach(r=>{if(!r.ok&&r.to===me.uid)a.push({n:1,t:nm(r.from)+' أرسل لك طلب صداقة',a:'goreq',id:r.from});if(r.ok&&r.from===me.uid&&r.at&&!o['acc'+r.id])a.push({n:1,t:nm(r.to)+' قبل طلب صداقتك',a:'goacc',id:r.to})});
   G.filter(g=>g.owner===me.uid).forEach(g=>g.pending.forEach(i=>a.push({n:1,t:nm(i)+' يريد الانضمام إلى '+esc(g.name),a:'goinfo',id:g.id})));
   INV.forEach(i=>a.push({n:1,t:nm(i.from)+' دعاك للانضمام إلى '+esc(i.gname),a:'goinv',id:i.id}));
   if(isAdm(me)&&REP.length)a.push({n:REP.length,t:'بلاغات تنتظر مراجعتك',a:'goadmin',id:''});
   chats().forEach(c=>{const n=(c.last?.n||0)-(o[c.p]||0);if(n>0&&c.last.by!==me.uid)a.push({n,t:c.name?'رسائل جديدة في '+esc(c.name):'رسائل من '+nm(c.last.by),a:c.name?'open':'dm',id:c.name?c.id:c.last.by})});
-  return a;
+  return a.filter(x=>localStorage['rd'+x.a+x.id]!=='1');
 }
 const recentIds=()=>{try{return JSON.parse(localStorage['recent'+me.uid]||'[]')}catch{return[]}};
 const seen=()=>{try{return JSON.parse(localStorage['seen'+me.uid]||'{}')}catch{return{}}};
@@ -285,6 +285,7 @@ const A={
   myname:()=>show(()=>`<h3>تغيير الاسم</h3><input id="myn" value="${esc(U[me.uid]?.name)}" maxlength="40">`+B('savename','حفظ')+B('close','إلغاء')),
   savename:()=>{const name=v('#myn');if(name){hide();return db.doc('users/'+me.uid).update({name})}},
   goreq:()=>{sub='in';A.tab('friends')},
+  async mic(){try{const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>t.stop());toast('تم منح إذن الميكروفون')}catch(e){toast('الميكروفون مرفوض أو غير متاح')}},
   invlist:()=>{const g=gr();if(!g)return;show(()=>`<h3>دعوة صديق</h3>`+(friendsOf().filter(f=>!g.members.includes(f.uid)).map(f=>`<div class="item">${face(f.photo)}<b>${nm(f.uid)}</b>${B('invite','دعوة',f.uid)}</div>`).join('')||'<p class="empty">لا يوجد أصدقاء لدعوتهم</p>'))},
   nick:()=>{const g=gr();if(!g)return;show(()=>`<h3>كنيتك في المجموعة</h3>`+inp('nickv','اكتب كنيتك')+B('savenick','حفظ')+B('close','إلغاء'));$('#nickv').value=g.nicks?.[me.uid]||''},
   async savenick(){const t=v('#nickv').slice(0,30);hide();await gset({['nicks.'+me.uid]:t})},
@@ -419,5 +420,5 @@ const A={
   async delr(id){await db.doc('reports/'+id).delete()},
 };
 const reauth=()=>me.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(me.email,v('#cur')));
-document.onclick=e=>{if(e.target.id==='ov')return hide();const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.id,b.textContent)};
+document.onclick=e=>{if(e.target.id==='ov')return hide();const b=e.target.closest('[data-a]');if(b){if(['goreq','goacc','goinfo','goinv','goadmin'].includes(b.dataset.a))localStorage['rd'+b.dataset.a+b.dataset.id]='1';A[b.dataset.a](b.dataset.id,b.textContent)}};
 document.oninput=e=>{if(e.target.id==='q')document.querySelectorAll('.item').forEach(x=>x.hidden=!x.textContent.includes(e.target.value))};
