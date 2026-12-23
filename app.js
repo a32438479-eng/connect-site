@@ -141,7 +141,7 @@ function draw(){
   if(tab==='friends'){
     const other=r=>r.ids.find(i=>i!==me.uid);
     const L={in:['الطلبات',R.filter(r=>!r.ok&&r.to===me.uid).map(other)],out:['المرسلة',R.filter(r=>!r.ok&&r.from===me.uid).map(other)],sug:['اقتراحات',Object.keys(U).filter(i=>i!==me.uid&&!rel(i)).slice(0,20)],fr:['أصدقائي',R.filter(r=>r.ok).map(other)]};
-    h='<div class="seg">'+Object.entries(L).map(([k,[t,a]])=>`<button data-a="sub" data-id="${k}" class="${k===sub?'on':''}">${t}${k==='in'&&a.length?' ('+a.length+')':''}</button>`).join('')+'</div>'+(L[sub][1].map(person).join('')||'<p class="empty">لا يوجد أحد هنا</p>');
+    h='<div class="seg subseg">'+Object.entries(L).map(([k,[t,a]])=>`<button data-a="sub" data-id="${k}" class="${k===sub?'on':''}">${t}${a.length?'<i class="cnt">'+a.length+'</i>':''}</button>`).join('')+'</div>'+(L[sub][1].map(person).join('')||'<p class="empty">لا يوجد أحد هنا</p>');
   }
 
   if(tab==='recent')h=recentIds().map(id=>G.find(g=>g.id===id&&g.members.includes(me.uid))).filter(Boolean).map(g=>`<button class="item-btn" data-a="open" data-id="${g.id}">${av(g.photo)||'<span class="av">👥</span>'}<b>${esc(g.name)}</b><small>${g.members.length} عضو</small></button>`).join('')||'<p class="empty">لم تدخل أي مجموعة بعد</p>';
@@ -161,6 +161,20 @@ function draw(){
   }
   $('#view').className='';
   $('#view').innerHTML=h;
+  requestAnimationFrame(()=>{slideInd($('#nav'));const sb=document.querySelector('[data-a="sub"]');if(sb)slideInd(sb.parentElement)});
+}
+// مؤشر متحرك ينزلق تحت التبويب النشط (شريط الأسفل وتبويبات الأعلى)
+function slideInd(box){
+  if(!box)return;
+  box.style.position=box.style.position||'relative';
+  let ind=box.querySelector(':scope>.ind');
+  if(!ind){ind=document.createElement('span');ind.className='ind';box.prepend(ind)}
+  const on=box.querySelector('.on');
+  if(!on){ind.style.opacity=0;return}
+  ind.style.opacity=1;
+  const bx=box.getBoundingClientRect(),r=on.getBoundingClientRect();
+  ind.style.width=r.width+'px';ind.style.height=r.height+'px';
+  ind.style.transform=`translate(${r.left-bx.left}px,${r.top-bx.top}px)`;
 }
 
 const repCard=r=>`<div class="rep"><div class="quote">${esc(r.text)}</div><p>بلّغ عنه: <b>${nm(r.uid)}</b> <bdi dir="ltr">@${esc(U[r.uid]?.username)}</bdi></p><p>المُبلِّغ: ${nm(r.by)}</p><div class="acts">${B('delm','حذف الرسالة',r.id)}${B('ban','حظر',r.uid)}${B('purge','حذف الحساب',r.uid)}${B('delr','تجاهل',r.id)}</div></div>`;

@@ -162,3 +162,16 @@ main.fwd>:not(.bar),main.bwd>:not(.bar){animation-duration:.42s;animation-timing
 #view.fwd>:not(.bar){animation-name:fwd}
 #view.bwd>:not(.bar){animation-name:bwd}
 #view.in>:not(.bar){animation-name:in}
+
+/* ===== مؤشر متحرك للتبويبات (مثل الفيديو المرجعي) ===== */
+.ind{position:absolute;left:0;top:0;border-radius:999px;background:linear-gradient(90deg,var(--acc),var(--acc2));z-index:0;pointer-events:none;transition:transform .55s cubic-bezier(.22,.8,.2,1),width .55s cubic-bezier(.22,.8,.2,1),height .4s ease,opacity .3s ease;box-shadow:0 6px 18px -6px #5b6cff99}
+#nav button,[data-a="sub"]{position:relative;z-index:1}
+#nav button.on,[data-a="sub"].on{background:transparent!important;box-shadow:none!important}
+#view.in>:not(.bar),#view.fwd>:not(.bar),#view.bwd>:not(.bar){will-change:transform,opacity}
+
+/* ===== تبويبات الأعلى للأصدقاء (مثل الصورة) ===== */
+.subseg{position:relative;display:flex;gap:4px;padding:6px;margin:8px 14px 14px;background:#131319;border:1px solid #24242e;border-radius:999px}
+.subseg button{flex:1;position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:6px;background:transparent!important;color:#7f8ad0;border:0;border-radius:999px;padding:11px 4px;font-size:14px;font-weight:600;box-shadow:none!important;transition:color .35s ease}
+.subseg button.on{color:#f2f2f7}
+.subseg .ind{background:#262634;border-radius:999px;box-shadow:none;border:1px solid #2f2f3f}
+.cnt{font-style:normal;background:#4f5bd5;color:#fff;border-radius:999px;min-width:22px;height:20px;padding:0 6px;font-size:12px;line-height:20px;text-align:center;display:inline-block}
