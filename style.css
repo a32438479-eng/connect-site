@@ -164,7 +164,7 @@ main.fwd>:not(.bar),main.bwd>:not(.bar){animation-duration:.42s;animation-timing
 #view.in>:not(.bar){animation-name:in}
 
 /* ===== مؤشر متحرك للتبويبات (مثل الفيديو المرجعي) ===== */
-.ind{position:absolute;left:0;top:0;border-radius:999px;background:linear-gradient(90deg,var(--acc),var(--acc2));z-index:0;pointer-events:none;transition:transform .55s cubic-bezier(.22,.8,.2,1),width .55s cubic-bezier(.22,.8,.2,1),height .4s ease,opacity .3s ease;box-shadow:0 6px 18px -6px #5b6cff99}
+.ind{position:absolute;left:0;top:0;border-radius:999px;background:var(--grad);z-index:0;pointer-events:none;transition:transform .55s cubic-bezier(.22,.8,.2,1),width .55s cubic-bezier(.22,.8,.2,1),height .4s ease,opacity .3s ease;box-shadow:0 6px 18px -6px #5b6cff99}
 #nav button,[data-a="sub"]{position:relative;z-index:1}
 #nav button.on,[data-a="sub"].on{background:transparent!important;box-shadow:none!important}
 #view.in>:not(.bar),#view.fwd>:not(.bar),#view.bwd>:not(.bar){will-change:transform,opacity}
@@ -175,3 +175,18 @@ main.fwd>:not(.bar),main.bwd>:not(.bar){animation-duration:.42s;animation-timing
 .subseg button.on{color:#f2f2f7}
 .subseg .ind{background:#262634;border-radius:999px;box-shadow:none;border:1px solid #2f2f3f}
 .cnt{font-style:normal;background:#4f5bd5;color:#fff;border-radius:999px;min-width:22px;height:20px;padding:0 6px;font-size:12px;line-height:20px;text-align:center;display:inline-block}
+
+/* ===== انتقالات ناعمة بدون اهتزاز ===== */
+@keyframes sfwd{from{opacity:0;transform:translateX(-22px)}to{opacity:1;transform:none}}
+@keyframes sbwd{from{opacity:0;transform:translateX(22px)}to{opacity:1;transform:none}}
+@keyframes gin{from{opacity:0;transform:scale(.97) translateY(12px)}to{opacity:1;transform:none}}
+#view.sfwd>:not(.bar):not(.subseg),#view.sbwd>:not(.bar):not(.subseg){animation-duration:.38s;animation-fill-mode:both;animation-timing-function:cubic-bezier(.22,.8,.2,1)}
+#view.sfwd>:not(.bar):not(.subseg){animation-name:sfwd}
+#view.sbwd>:not(.bar):not(.subseg){animation-name:sbwd}
+#view.gin>:not(.bar){animation:gin .5s cubic-bezier(.2,.9,.25,1.05) both}
+
+/* ===== تصحيح الاهتزاز: التبويبات العلوية لا تتحرك، المحتوى فقط ينزلق ===== */
+#view>.seg,#view>.subseg{animation:none!important}
+/* ===== انيميشن دخول المجموعة ===== */
+@keyframes gin{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
+#view.gin>:not(.bar){animation:gin .5s cubic-bezier(.22,.8,.2,1) both}

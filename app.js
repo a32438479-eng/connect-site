@@ -69,7 +69,7 @@ let rec=null,micBusy=false,tick,tm;
 
 const head=(t,plus)=>{delete $('#title').dataset.a;$('#back').hidden=true;$('#title').textContent=t;$('#plus').hidden=!plus};
 let skipPush=false;
-const anim=(c='in')=>{const m=$('#view');m.className='';void m.offsetWidth;m.className=c;if(!skipPush&&c!=='bwd'){try{history.pushState({a:1},'')}catch{}}};
+const anim=(c='in')=>{const m=$('#view');m.className='';void m.offsetWidth;m.className=c;if(!skipPush&&(c==='in'||c==='fwd'||c==='gin')){try{history.pushState({a:1},'')}catch{}}};
 // زر الرجوع في الهاتف: يغلق النافذة المفتوحة أولاً، ثم يرجع خطوة داخل التطبيق
 window.addEventListener('popstate',()=>{skipPush=true;try{if(!$('#ov').hidden)hide();else A.back()}finally{skipPush=false}});
 const show=f=>{$('#ov').className='';sheet=f;$('#ov').innerHTML='<div class="card">'+f()+'</div>';$('#ov').hidden=false};
@@ -149,7 +149,7 @@ function draw(){
 
   if(tab==='set'){const I_=U[me.uid]||{};
     const row=(a,t)=>`<button data-a="${a}">${t}</button>`;
-    h=`<div class="hero">${face(I_.photo)}<h3>${esc(I_.name)}</h3><p dir="ltr">@${esc(I_.username)}</p></div><div class="list">`+row('myphoto','تغيير الصورة')+row('myname','تغيير الاسم')+'</div><div class="sheet">'+inp('cur','كلمة السر الحالية','password')+inp('npw','كلمة سر جديدة','password')+row('cpw','تغيير كلمة السر')+'</div><div class="sheet">'+inp('nmail','إيميل جديد','email')+row('cmail','تغيير الإيميل')+'</div><div class="list low">'+sw('theme','الوضع الليلي',!document.documentElement.classList.contains('light'))+sw('notif','الإشعارات',localStorage.notif!=='off'&&window.Notification?.permission==='granted')+row('install','تثبيت على الشاشة الرئيسية')+row('mic','تفعيل الميكروفون')+'</div><div class="list">'+row('out','تسجيل الخروج')+'</div>'}
+    h=`<div class="hero">${face(I_.photo)}<h3>${esc(I_.name)}</h3><p dir="ltr">@${esc(I_.username)}</p></div><div class="list">`+row('myphoto','تغيير الصورة')+row('myname','تغيير الاسم')+'</div><div class="sheet">'+inp('cur','كلمة السر الحالية','password')+inp('npw','كلمة سر جديدة','password')+row('cpw','تغيير كلمة السر')+'</div><div class="sheet">'+inp('nmail','إيميل جديد','email')+row('cmail','تغيير الإيميل')+'</div><div class="list low">'+sw('theme','الوضع الليلي',!document.documentElement.classList.contains('light'))+sw('notif','الإشعارات',localStorage.notif!=='off'&&window.Notification?.permission==='granted')+row('install','تثبيت على الشاشة الرئيسية')+row('micperm','تفعيل الميكروفون')+'</div><div class="list">'+row('out','تسجيل الخروج')+'</div>'}
 
   if(tab==='admin'&&isAdm(me)){
     const L=[[1,'يوم'],[7,'أسبوع'],[30,'شهر'],[90,'٣ أشهر'],[365,'سنة'],[0,'دائماً']];
@@ -205,6 +205,7 @@ function open(p){
   stop();path=p;if(p.startsWith('groups/')){const id=p.slice(7),r=recentIds().filter(x=>x!==id);r.unshift(id);try{localStorage['recent'+me.uid]=JSON.stringify(r.slice(0,30))}catch{}}const g=gr();head(g?'المجموعة':'محادثة');
   document.body.classList.add('chat');title();
   back('back');
+  requestAnimationFrame(()=>anim('gin'));
   $('#view').innerHTML='<div id="msgs"></div><div id="rp" hidden></div>'
    +'<div id="recb" hidden><i></i>يسجّل <b class="t">00:00</b><span>· اضغط الميكروفون للإرسال</span></div>'
    +'<div class="bar">'+I('send','M12 20V5M6 11l6-6 6 6')+I('mic','M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3')+'<div class="pill"><input id="text" placeholder="اكتب رسالة..."></div>'+I('cam','M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM9 8.5a1 1 0 1 0 .1 0M20 15l-5-5L5 20')+'</div>';
@@ -299,7 +300,7 @@ const A={
   myname:()=>show(()=>`<h3>تغيير الاسم</h3><input id="myn" value="${esc(U[me.uid]?.name)}" maxlength="40">`+B('savename','حفظ')+B('close','إلغاء')),
   savename:()=>{const name=v('#myn');if(name){hide();return db.doc('users/'+me.uid).update({name})}},
   goreq:()=>{sub='in';A.tab('friends')},
-  async mic(){try{const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>t.stop());toast('تم منح إذن الميكروفون')}catch(e){toast('الميكروفون مرفوض أو غير متاح')}},
+  async micperm(){try{const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>t.stop());toast('تم منح إذن الميكروفون')}catch(e){toast('الميكروفون مرفوض أو غير متاح')}},
   invlist:()=>{const g=gr();if(!g)return;show(()=>`<h3>دعوة صديق</h3>`+(friendsOf().filter(f=>!g.members.includes(f.uid)).map(f=>`<div class="item">${face(f.photo)}<b>${nm(f.uid)}</b>${B('invite','دعوة',f.uid)}</div>`).join('')||'<p class="empty">لا يوجد أصدقاء لدعوتهم</p>'))},
   nick:()=>{const g=gr();if(!g)return;show(()=>`<h3>كنيتك في المجموعة</h3>`+inp('nickv','اكتب كنيتك')+B('savenick','حفظ')+B('close','إلغاء'));$('#nickv').value=g.nicks?.[me.uid]||''},
   async savenick(){const t=v('#nickv').slice(0,30);hide();await gset({['nicks.'+me.uid]:t})},
@@ -343,7 +344,7 @@ const A={
     signingUp=false;
   },
   tab:t=>{const order=['groups','recent','search','friends','notes','set','admin'];const dir=order.indexOf(t)>=order.indexOf(tab)?'fwd':'bwd';stop();tab=t;document.activeElement.blur();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.id===t));draw();anim(dir);scrollTo(0,0)},
-  sub:k=>{const o=['in','out','sug','fr'];const dir=o.indexOf(k)>=o.indexOf(sub)?'fwd':'bwd';sub=k;document.activeElement.blur();draw();anim(dir)},
+  sub:k=>{const o=['in','out','sug','fr'];const dir=o.indexOf(k)>=o.indexOf(sub)?'fwd':'bwd';sub=k;document.activeElement.blur();draw();anim(dir==='fwd'?'sfwd':'sbwd')},
   async mail(){const d=await db.doc('emails/'+(v('#q').toLowerCase()||'-')).get();if(!d.exists)return toast('لا يوجد');const n=U[d.data().uid];$('#q').value=n.username;$('#q').dispatchEvent(new Event('input',{bubbles:true}))},
   add:id=>db.doc(`requests/${me.uid}_${id}`).set({from:me.uid,to:id,ids:[me.uid,id],ok:false}),
   acc:id=>db.doc('requests/'+id).update({ok:true,at:Date.now()}),
